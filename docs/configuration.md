@@ -108,8 +108,9 @@ count. If it did not, it says why.
 
 - **`path`** — the folder, by the titles on the way to it, joined with `/`.
   Never an id: bookmark ids differ from one profile to the next.
-- **`to`** — a container name, as in a rule. `container` is read as another
-  spelling of the same key. A folder with neither is refused.
+- **`to`** — a container name. A folder cannot say `"ask"` the way a rule can.
+  `container` is read as another spelling of the same key, and when a folder
+  carries both, `to` counts. A folder with neither is refused.
 
 ### What the compiler will not let you do
 
