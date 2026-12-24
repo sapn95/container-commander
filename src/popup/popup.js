@@ -6,6 +6,7 @@ import {
   requestManagementPermission,
 } from '../lib/permissions.js';
 import { standDownHosts, allStandingDown } from '../lib/census.js';
+import { folderTarget } from '../lib/config.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -449,7 +450,7 @@ function showRules(config) {
   section('Auth hosts', config.authHosts, 'shared by every identity, so never pinned by hostname');
   section(
     'Bookmark folders',
-    (config.bookmarks?.folders ?? []).map((f) => `${f.path} → ${f.to}`),
+    (config.bookmarks?.folders ?? []).map((f) => `${f.path} → ${folderTarget(f)}`),
     'the weakest signal, and only for entries begun in the browser',
   );
   if (dl.children.length) lists.append(dl);

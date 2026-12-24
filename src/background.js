@@ -8,7 +8,7 @@
 import { decide, RUNG } from './lib/engine.js';
 import { createClaims } from './lib/claims.js';
 import { clashes, clashLine, routingState, allStandingDown, silentRouters } from './lib/census.js';
-import { loadConfig } from './lib/config.js';
+import { folderTarget, loadConfig } from './lib/config.js';
 import { isCandidateTab } from './lib/candidates.js';
 import { hasManagementPermission } from './lib/permissions.js';
 import { noteFocusChange, readFocusState, seedFocusState } from './lib/focus.js';
@@ -521,7 +521,7 @@ async function buildIndex() {
       if (child.url && mapped) {
         const key = canonical(child.url);
         const hits = index.get(key) ?? [];
-        hits.push({ folderPath: mapped.path, container: mapped.container });
+        hits.push({ folderPath: mapped.path, container: folderTarget(mapped) });
         index.set(key, hits);
       }
       if (child.children) walk(child, here);
