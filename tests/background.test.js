@@ -958,8 +958,8 @@ describe('the bookmark index', () => {
     bookmarks: { folders: [{ path: 'toolbar/Work', container: 'work' }], onConflict: 'leave' },
   };
 
-  async function bootWithTree() {
-    const c = await boot({ policy: POLICY_WITH_FOLDERS });
+  async function bootWithTree(policy = POLICY_WITH_FOLDERS) {
+    const c = await boot({ policy });
     c.bookmarks.getTree = async () => TREE;
     // The index is built lazily and memoised, so it has to be invalidated the
     // way a real config reload would.
@@ -978,6 +978,40 @@ describe('the bookmark index', () => {
     // Focus was lost, so this is external-shaped and the hint must NOT fire —
     // hints are internal-entry only.
     expect(await request(c, { url: 'https://portal.example.com/home/' })).toEqual({});
+  });
+
+  /** A bookmark opened inside the browser, which has been in front for a minute. */
+  async function openedInside(c, url) {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 60_000);
+    await c.windows.onFocusChanged.emit(1);
+    clock.mockRestore();
+    await settle();
+    await c.tabs.onCreated.emit({ id: 7, url });
+    const answer = await request(c, { url });
+    await settle(20);
+    return answer;
+  }
+
+  it('opens a bookmark from a mapped folder in the container the folder names', async () => {
+    const c = await bootWithTree();
+    expect(await openedInside(c, 'https://portal.example.com/home/')).toEqual({ cancel: true });
+    expect(c.tabs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ cookieStoreId: 'firefox-container-2' }),
+    );
+  });
+
+  it('reads a folder written the way a rule is written, with "to"', async () => {
+    // The add-on's own page and policy:build print a folder as "path → to". A
+    // folder written that way was accepted, listed, and never routed, because
+    // the index read `container` and nothing else.
+    const c = await bootWithTree({
+      ...POLICY_WITH_FOLDERS,
+      bookmarks: { folders: [{ path: 'toolbar/Work', to: 'work' }], onConflict: 'leave' },
+    });
+    expect(await openedInside(c, 'https://portal.example.com/home/')).toEqual({ cancel: true });
+    expect(c.tabs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ cookieStoreId: 'firefox-container-2' }),
+    );
   });
 
   it('treats a trailing slash and a fragment as the same bookmark', async () => {
