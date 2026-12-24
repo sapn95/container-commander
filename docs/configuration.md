@@ -74,7 +74,7 @@ count. If it did not, it says why.
 | `schema`            | `1`. The only version there is.                                                                                                              |
 | `revision`          | Any string. It is shown on the add-on's page, and it is how you tell which edit is live — so make it say something, like a date or a commit. |
 | `dryRun`            | `true` decides but never moves a tab.                                                                                                        |
-| `rules`             | In order. **First match wins**, so put the specific ones first.                                                                              |
+| `rules`             | Order in the file decides nothing. **The most specific match wins**: a regex, then a host with a path, then a bare host.                     |
 | `never`             | Hosts no rule may ever act on.                                                                                                               |
 | `authHosts`         | Sign-in hosts. A rule that pins one of these by bare hostname is refused — see below.                                                        |
 | `bookmarks.folders` | Map a bookmark folder path to a container. The weakest signal there is; it only applies to entries begun inside the browser.                 |

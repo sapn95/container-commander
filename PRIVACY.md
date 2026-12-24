@@ -55,7 +55,7 @@ neither of the two is installed, nothing is sent anywhere.
 | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<all_urls>`, `webRequest`, `webRequestBlocking` | **Optional and requested at runtime**, never at install. Holding a top-level navigation in a new tab is the only way to place it in a container before anything is fetched — a container cannot be changed afterwards. Switching the feature off hands them back.                                                                                                                             |
 | `contextualIdentities`, `cookies`                | Reading your containers' names, and opening a tab in one.                                                                                                                                                                                                                                                                                                                                     |
-| `bookmarks`                                      | Only to look up which mapped folder a bookmarked address is filed in, and only if you configure bookmark folders. It never reads a bookmark you have not mapped.                                                                                                                                                                                                                              |
+| `bookmarks`                                      | Only to look up which mapped folder a bookmarked address is filed in, and only if you configure bookmark folders. The browser hands over the whole bookmark tree for that; the add-on keeps the addresses filed in the folders you mapped, in memory, and nothing else.                                                                                                                       |
 | `storage`                                        | Session state, as listed above.                                                                                                                                                                                                                                                                                                                                                               |
 | `menus`                                          | The "Reopen this tab in …" command.                                                                                                                                                                                                                                                                                                                                                           |
 | `activeTab`                                      | The address of the tab you are looking at, and only while you have the toolbar panel open. It is what lets "move this tab" work on a profile that never granted the watching permission above.                                                                                                                                                                                                |
@@ -65,6 +65,9 @@ neither of the two is installed, nothing is sent anywhere.
 
 All of it, in one place, unminified: <https://github.com/sapn95/container-commander>
 
-There is no build step. The source under `src/` is exactly what is packaged —
-`scripts/build.mjs` copies it and stamps the version into the manifest, and that
-is the whole of it. No bundler, no minifier, no runtime dependencies.
+There is no build step. The source under `src/` is what is packaged —
+`scripts/build.mjs` copies it and stamps the version into the manifest. One
+exception: the release draws the icons again with `scripts/make-icons.mjs`
+before it packages, so the PNG files in a released package can differ, byte for
+byte, from the ones in the repository. No bundler, no minifier, no runtime
+dependencies.
