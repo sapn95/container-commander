@@ -25,7 +25,7 @@ it instead of racing it, which is the whole reason this repository exists.
 > v0.2.1 is public. The architecture below survived a three-way design panel, two
 > judges and four adversarial passes that found twenty-one breaks — every one
 > repaired here. The tests were written first and the code was written to satisfy
-> them: **274 specs, 94% statements**, 97% on the engine that makes every
+> them: **about 94% of statements**, 97% on the engine that makes every
 > decision, with four of the catalogued failures carried as executable
 > regressions and the other two designed out rather than tested for.
 
@@ -159,8 +159,8 @@ store would reject should go red here rather than in review.
 
 ## Installing
 
-Not on addons.mozilla.org yet — v0.2.0 is submitted and in review. Until Mozilla
-lists it, run it from a checkout:
+From [addons.mozilla.org](https://addons.mozilla.org/en-US/firefox/addon/container-commander/),
+or from a checkout:
 
 ```bash
 npm ci && npm run build

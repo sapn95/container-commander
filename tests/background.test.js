@@ -548,7 +548,7 @@ describe('the log says where the tab went', () => {
 });
 
 // Raised in review, and in this list it matters more than usual: an entry that
-// says "me → sbb" about a tab that never moved is the single lie a log whose
+// says "me → work" about a tab that never moved is the single lie a log whose
 // purpose is to say where a tab went cannot afford.
 // The ladder's own reopen has the same gap as the override: the listener answers
 // {cancel: true} and the replacement is made afterwards, so the line is written

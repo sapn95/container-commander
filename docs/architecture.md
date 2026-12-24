@@ -248,11 +248,11 @@ the same position. Routing that steals focus is a different kind of wrong.
 
 Three tiers, deliberately unequal:
 
-| Tier | Gesture                                | Power                                                     |
-| ---- | -------------------------------------- | --------------------------------------------------------- |
-| 1    | context-menu **"Open in ‹container›"** | deterministic, always available                           |
-| 2    | passive hint on an internal entry      | weakest; suppressed by rules, `never[]` and `authHosts[]` |
-| 3    | preselect in the picker                | cosmetic                                                  |
+| Tier | Gesture                                       | Power                                                     |
+| ---- | --------------------------------------------- | --------------------------------------------------------- |
+| 1    | **"Reopen this tab in…"**, on a tab or a page | deterministic, always available                           |
+| 2    | passive hint on an internal entry             | weakest; suppressed by rules, `never[]` and `authHosts[]` |
+| 3    | preselect in the picker                       | cosmetic                                                  |
 
 Folders are configured by **path** (`toolbar/Work`), never by bookmark id — ids
 are per profile and would make the config unportable.
@@ -355,10 +355,9 @@ Ordered so that at no point do two enforcing routers overlap:
 | `src/lib/claims.js`                         | counted URL-keyed registry, hands-off set, external message surface                                        |
 | `src/lib/config.js`                         | managed-storage loader; `validateConfig` shared with the compiler                                          |
 | `src/lib/census.js`                         | pure. What to answer a peer's `cc:ping` with, and what another one's answer means — F8                     |
-| `src/lib/bookmarks.js`                      | folder-path map, canonical index, context-menu launcher                                                    |
-| `src/background.js`                         | synchronous arming, input assembly, execution of a `Decision`                                              |
+| `src/background.js`                         | synchronous arming, input assembly, execution of a `Decision`; the bookmark index and the reopen menu      |
 | `src/pick/`                                 | the picker, following linkward's defensive posture                                                         |
-| `src/popup/`                                | revision, age, peer skew, the clash, Pause, Reload — built **early**, not last                             |
+| `src/popup/`                                | revision, the rules, the clash, recent decisions, Pause, Reload — built **early**, not last                |
 | `src/switch/`                               | the toolbar panel: the human override, with a place to stand                                               |
 
 ### The pure core
