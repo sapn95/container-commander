@@ -738,8 +738,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 });
 
 // Asked by both pages when they open, because that is when somebody is looking.
-// Separate from cc:status, which answers synchronously off local state; this one
-// waits on two other extensions and must not hold the rest of the page up.
+// Separate from cc:status, which answers off local state as soon as this run of
+// the page has read its policy; this one waits on two other extensions and must
+// not hold the rest of the page up.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== 'cc:peers') return undefined;
   takeCensus().then(
@@ -809,7 +810,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     // here, so the cached census stays and the icon catches up with it.
     badge();
     // Answered once the switch has been written where it outlives this run of
-    // the page, or once that has been tried.
+    // the page, or once that has been tried. The answer is the switch as it
+    // stands at that moment, which is what the popup has to show: a Pause and a
+    // Resume sent in one breath are both answered with the later of the two.
     keepPause(paused).then(() => sendResponse({ paused }));
   });
   return true;
