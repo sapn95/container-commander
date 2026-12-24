@@ -49,7 +49,16 @@ const POLICY = {
  * whole class of arming bug through, because the tests cannot then tell
  * "registered" from "could not register".
  */
-function makeChrome({ granted = true, policy = POLICY, windows = true } = {}) {
+function makeChrome({
+  granted = true,
+  policy = POLICY,
+  windows = true,
+  // Handed in by the tests that start the event page twice: storage.session
+  // outlives a run of the page, the page's own variables do not.
+  session = makeArea(),
+  // Replaced by the tests that need the policy to arrive late.
+  managedGet,
+} = {}) {
   const c = {
     runtime: {
       getURL: (p) => `moz-extension://cc/${p}`,
@@ -69,12 +78,14 @@ function makeChrome({ granted = true, policy = POLICY, windows = true } = {}) {
       setTitle: vi.fn(async () => {}),
     },
     storage: {
-      session: makeArea(),
+      session,
       managed: {
-        get: async () => {
-          if (!policy) throw new Error('Managed storage manifest not found');
-          return { policy };
-        },
+        get:
+          managedGet ??
+          (async () => {
+            if (!policy) throw new Error('Managed storage manifest not found');
+            return { policy };
+          }),
       },
     },
     permissions: { onAdded: makeEvent() },
@@ -912,6 +923,174 @@ describe('pausing', () => {
     c.runtime.onMessage.emitSync({ type: 'cc:pause', paused: false }, {}, () => {});
     await c.tabs.onCreated.emit({ id: 7, url: 'https://example.com/doc' });
     expect(await request(c)).toEqual({ cancel: true });
+  });
+});
+
+describe('an event page that was unloaded and started again', () => {
+  // Firefox unloads an idle MV3 event page and starts the script afresh for the
+  // next event it listens for. Everything this file keeps in a variable is gone
+  // at that point, and the event that woke the page is usually the very request
+  // it now has to decide.
+
+  /** A policy that arrives when the test says so, and not before. */
+  function latePolicy() {
+    let arrive;
+    const arrived = new Promise((resolve) => {
+      arrive = resolve;
+    });
+    return {
+      managedGet: async () => {
+        await arrived;
+        return { policy: POLICY };
+      },
+      arrive,
+    };
+  }
+
+  const status = async (c) => {
+    let answer;
+    c.runtime.onMessage.emitSync({ type: 'cc:status' }, {}, (r) => {
+      answer = r;
+    });
+    await settle();
+    return answer;
+  };
+
+  const pinged = async (c) => {
+    let answer;
+    c.runtime.onMessageExternal.emitSync(
+      { type: 'cc:ping' },
+      { id: 'linkward@sapn95.github.io' },
+      (r) => {
+        answer = r;
+      },
+    );
+    await settle();
+    return answer;
+  };
+
+  it('holds the request that woke it until the policy has been read', async () => {
+    // The page is started FOR this request, so storage.managed has only just
+    // been asked. Deciding now means deciding with no policy at all: the link
+    // opens in no container, and the same link a second later is routed.
+    const { managedGet, arrive } = latePolicy();
+    const c = await boot({ managedGet });
+    await c.tabs.onCreated.emit({ id: 7, url: 'https://example.com/doc' });
+
+    let answer;
+    const held = request(c).then((a) => {
+      answer = a;
+    });
+    await settle();
+    expect(answer).toBeUndefined();
+
+    arrive();
+    await held;
+    expect(answer).toEqual({ cancel: true });
+    // The request is cancelled first and the tab opened after that answer.
+    await settle();
+    expect(c.tabs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ cookieStoreId: 'firefox-container-2' }),
+    );
+  });
+
+  it('does not tell a peer it routes nothing before it has read its policy', async () => {
+    // linkward stands down on the hosts this answer publishes. "Not routing,
+    // no hosts", said only because the file had not been read yet, makes it
+    // take the link as well — and one click opens two tabs.
+    const { managedGet, arrive } = latePolicy();
+    const c = await boot({ managedGet });
+    const reply = vi.fn();
+    c.runtime.onMessageExternal.emitSync(
+      { type: 'cc:ping' },
+      { id: 'linkward@sapn95.github.io' },
+      reply,
+    );
+    await settle();
+    expect(reply).not.toHaveBeenCalled();
+
+    arrive();
+    await settle();
+    expect(reply).toHaveBeenCalledWith(
+      expect.objectContaining({ routing: true, routes: ['example.com'] }),
+    );
+  });
+
+  it('is still paused, because that is what the button promised', async () => {
+    // "Paused until Firefox restarts". Kept in a variable it lasted until the
+    // page was next unloaded, which is about half a minute of reading.
+    const session = makeArea();
+    const first = await boot({ session });
+    first.runtime.onMessage.emitSync({ type: 'cc:pause', paused: true }, {}, () => {});
+    await settle();
+
+    const c = await boot({ session });
+    expect((await status(c)).paused).toBe(true);
+    await c.tabs.onCreated.emit({ id: 7, url: 'https://example.com/doc' });
+    expect(await request(c)).toEqual({});
+    expect(c.tabs.create).not.toHaveBeenCalled();
+    // And says so to a peer, or linkward would go on standing down for an
+    // add-on that has itself stood down.
+    expect(await pinged(c)).toEqual(expect.objectContaining({ routing: false, routes: [] }));
+  });
+
+  it('stays resumed once it has been resumed', async () => {
+    const session = makeArea();
+    const first = await boot({ session });
+    first.runtime.onMessage.emitSync({ type: 'cc:pause', paused: true }, {}, () => {});
+    await settle();
+    first.runtime.onMessage.emitSync({ type: 'cc:pause', paused: false }, {}, () => {});
+    await settle();
+
+    const c = await boot({ session });
+    expect((await status(c)).paused).toBe(false);
+    await c.tabs.onCreated.emit({ id: 7, url: 'https://example.com/doc' });
+    expect(await request(c)).toEqual({ cancel: true });
+  });
+
+  it('takes a Resume that is itself the event the page was started for', async () => {
+    // The stored switch is read when the page starts, and that read is still
+    // out when the message arrives. Answered in that order, the read lands last
+    // and puts the pause straight back.
+    const session = makeArea({ paused: true });
+    // The read of the pause switch answers when the test says so, with what was
+    // stored at the moment it was ASKED — which is what a real read does.
+    let answerRead;
+    const slow = {
+      ...session,
+      get: (k) => {
+        const asked = k in session.store ? { [k]: session.store[k] } : {};
+        if (k !== 'paused') return Promise.resolve(asked);
+        return new Promise((resolve) => {
+          answerRead = () => resolve(asked);
+        });
+      },
+    };
+
+    const c = await boot({ session: slow });
+    const reply = vi.fn();
+    c.runtime.onMessage.emitSync({ type: 'cc:pause', paused: false }, {}, reply);
+    await settle();
+    answerRead();
+    await settle();
+
+    expect(reply).toHaveBeenCalledWith({ paused: false });
+    expect(session.store.paused).toBe(false);
+    await c.tabs.onCreated.emit({ id: 7, url: 'https://example.com/doc' });
+    expect(await request(c)).toEqual({ cancel: true });
+  });
+
+  it('pauses for this run when there is nowhere to keep the switch', async () => {
+    // No storage.session: the pause lasts as long as the page does, which is
+    // what it did before. It must not throw, and it must not refuse to pause.
+    const c = await boot();
+    delete c.storage.session;
+    const reply = vi.fn();
+    c.runtime.onMessage.emitSync({ type: 'cc:pause', paused: true }, {}, reply);
+    await settle();
+    expect(reply).toHaveBeenCalledWith({ paused: true });
+    await c.tabs.onCreated.emit({ id: 7, url: 'https://example.com/doc' });
+    expect(await request(c)).toEqual({});
   });
 });
 
