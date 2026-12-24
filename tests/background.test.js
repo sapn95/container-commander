@@ -255,6 +255,26 @@ describe('the claim receiver', () => {
     );
     expect(answers).toEqual([undefined]);
   });
+
+  it('says nothing to an add-on that is not one of its two peers', async () => {
+    // Sending a message to another add-on needs no permission, so any add-on in
+    // the profile can ask. A ping is answered with the revision and the hosts
+    // of the policy, which PRIVACY.md and docs/protocol.md promise to the two
+    // peers and to nobody else.
+    const c = await boot();
+    for (const sender of [{ id: 'stranger@example.com' }, {}, undefined]) {
+      for (const type of ['cc:ping', 'cc:claim', 'cc:release', 'cc:opened']) {
+        const reply = vi.fn();
+        const answers = c.runtime.onMessageExternal.emitSync(
+          { type, url: 'https://example.com/x', cookieStoreId: 'firefox-container-2', tabId: 9 },
+          sender,
+          reply,
+        );
+        expect(answers).toEqual([undefined]);
+        expect(reply).not.toHaveBeenCalled();
+      }
+    }
+  });
 });
 
 describe('carrying out a decision', () => {
