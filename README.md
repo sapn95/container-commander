@@ -149,9 +149,11 @@ npm run amo:art         # push the icon and screenshots to the AMO listing (need
 ```
 
 No bundler and no runtime dependencies: the source under `src/` **is** the
-artifact, and `scripts/build.mjs` only copies it and stamps the version. An
-extension that decides which identity your tabs open in should be readable end
-to end by whoever reviews it, in the store and out of it.
+artifact, and `scripts/build.mjs` only copies it and stamps the version. The one
+thing a release makes anew is the icons, which it draws with
+`scripts/make-icons.mjs` before it packages. An extension that decides which
+identity your tabs open in should be readable end to end by whoever reviews it,
+in the store and out of it.
 
 [CI](.github/workflows/ci.yml) runs that gate on every pull request and then
 `web-ext lint` over `dist/`, which is the check AMO itself runs — a package the

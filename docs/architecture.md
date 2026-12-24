@@ -287,10 +287,10 @@ because both are human gestures.
 Verified platform facts that shape this:
 
 - Managed storage is read **once per extension start**. There is no
-  `onChanged`, no file watcher. **`A1`** So the popup shows the loaded revision
-  and its age, a Reload affordance is offered, and the doctrine for an emergency
-  is **Pause (this session)** — stored in `storage.session`, instant, dying with
-  the browser — or disabling the add-on. Never an emergency config edit.
+  `onChanged`, no file watcher. **`A1`** So the popup shows the loaded revision,
+  a Reload affordance is offered, and the doctrine for an emergency is **Pause
+  (this session)** — stored in `storage.session`, instant, dying with the
+  browser — or disabling the add-on. Never an emergency config edit.
 - A missing manifest makes `storage.managed.get()` _reject_. That is caught and
   becomes **inert mode with the claim receiver still armed**, so peers keep
   working.
