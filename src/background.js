@@ -267,6 +267,11 @@ for (const event of ['onCreated', 'onRemoved', 'onUpdated']) {
 // cannot read must never break the peers that depend on it.
 chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   const from = sender?.id;
+  // Any add-on in the profile may send a message here; that needs no
+  // permission. Only the two peers get an answer, whatever the verb. The claim
+  // registry already refuses a stranger's claim, but the answer to a ping
+  // carries the hosts of the policy, and those are not for whoever asks.
+  if (!PEERS.includes(from)) return undefined;
   const now = Date.now();
   switch (msg?.type) {
     case 'cc:claim':
