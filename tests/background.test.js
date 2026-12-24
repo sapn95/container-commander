@@ -1016,6 +1016,44 @@ describe('an event page that was unloaded and started again', () => {
     );
   });
 
+  it('does not show the popup "no policy" before it has read one', async () => {
+    // Opening the popup can be the event the page was started for. Answered at
+    // once it said "no policy installed" and "not paused" about a page that
+    // simply had not read either yet.
+    const { managedGet, arrive } = latePolicy();
+    const c = await boot({ managedGet });
+    const reply = vi.fn();
+    c.runtime.onMessage.emitSync({ type: 'cc:status' }, {}, reply);
+    await settle();
+    expect(reply).not.toHaveBeenCalled();
+
+    arrive();
+    await settle();
+    expect(reply).toHaveBeenCalledWith(
+      expect.objectContaining({ inert: false, paused: false, errors: [] }),
+    );
+  });
+
+  it('does not take a census before it has read its policy', async () => {
+    // A settings page can be the event the page was started for too. A census
+    // taken at once compares the peers with "nothing here is routing" and
+    // reports no clash about a pair that is live.
+    const { managedGet, arrive } = latePolicy();
+    const c = await boot({ managedGet });
+    const reply = vi.fn();
+    c.runtime.onMessage.emitSync({ type: 'cc:peers' }, {}, reply);
+    await settle(20);
+    expect(reply).not.toHaveBeenCalled();
+
+    arrive();
+    await settle(20);
+    expect(reply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        self: expect.objectContaining({ routing: true, routes: ['example.com'] }),
+      }),
+    );
+  });
+
   it('is still paused, because that is what the button promised', async () => {
     // "Paused until Firefox restarts". Kept in a variable it lasted until the
     // page was next unloaded, which is about half a minute of reading.
