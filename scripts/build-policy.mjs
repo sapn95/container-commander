@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { validateConfig, compile, SCHEMA } from '../src/lib/config.js';
+import { validateConfig, compile, folderTarget, SCHEMA } from '../src/lib/config.js';
 
 const EXTENSION_ID = 'container-commander@sapn95.github.io';
 const SOURCE = join(homedir(), '.config', 'container-commander');
@@ -172,7 +172,7 @@ if (config.never.length) console.log(`\nnever      ${config.never.join(', ')}`);
 if (config.authHosts.length) console.log(`authHosts  ${config.authHosts.join(', ')}`);
 const folders = config.bookmarks?.folders ?? [];
 if (folders.length) {
-  console.log(`bookmarks  ${folders.map((f) => `${f.path} -> ${f.to}`).join(', ')}`);
+  console.log(`bookmarks  ${folders.map((f) => `${f.path} -> ${folderTarget(f)}`).join(', ')}`);
 }
 
 const target = managedPath();

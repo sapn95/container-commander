@@ -125,6 +125,25 @@ describe('the revision it stamps', () => {
     expect(first).toContain('10-work');
   });
 
+  it('prints where a bookmark folder goes, under either spelling of the key', async () => {
+    // The plan printed `to` and nothing else, so a folder written with
+    // `container`, the spelling the browser reads, came out as "-> undefined".
+    write('10-work.json', {
+      ...WORK,
+      bookmarks: {
+        folders: [
+          { path: 'Toolbar/Work', container: 'work' },
+          { path: 'Toolbar/Me', to: 'me' },
+        ],
+        onConflict: 'leave',
+      },
+    });
+    const { status, out } = build();
+
+    expect(status).toBe(0);
+    expect(out).toContain('Toolbar/Work -> work, Toolbar/Me -> me');
+  });
+
   it('changes when a fragment changes', async () => {
     write('10-work.json', WORK);
     const before = build().out.match(/revision (\S+)/)[1];

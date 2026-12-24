@@ -895,7 +895,17 @@ describe('the rules, which the popup used to report as a number', () => {
     const lists = $('lists').textContent;
     expect(lists).toContain('console.example-cloud.com');
     expect(lists).toContain('login.example-idp.com');
-    expect(lists).toContain('Toolbar/Work');
+    expect(lists).toContain('Toolbar/Work → work');
+  });
+
+  it('shows where a folder goes when the policy spells the key "container"', async () => {
+    // The spelling the index has always read. The page printed `to` and nothing
+    // else, so such a folder was listed as "→ undefined".
+    await mount({
+      ...POLICY,
+      bookmarks: { folders: [{ path: 'Toolbar/Work', container: 'work' }] },
+    });
+    expect($('lists').textContent).toContain('Toolbar/Work → work');
   });
 
   it('renders a rule as text and never as markup', async () => {

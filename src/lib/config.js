@@ -18,6 +18,16 @@ const isArray = Array.isArray;
 const isString = (v) => typeof v === 'string' && v.length > 0;
 
 /**
+ * The container a bookmark folder is mapped to.
+ *
+ * `to`, as in a rule, and `container` as the other spelling. The index used to
+ * read one key while the add-on's page and `policy:build` printed the other, so
+ * a folder written either way was shown wrongly or never routed. Everything
+ * that reads a folder asks here.
+ */
+export const folderTarget = (folder) => folder?.to ?? folder?.container;
+
+/**
  * @returns {{ok: boolean, errors: string[]}}
  */
 export function validateConfig(raw) {
@@ -114,6 +124,10 @@ export function validateConfig(raw) {
           errors.push(`bookmarks.folders[${i}]: use a folder path, not an id`);
         } else if (!isString(f?.path)) {
           errors.push(`bookmarks.folders[${i}]: missing path`);
+        } else if (!isString(folderTarget(f))) {
+          // A folder that names no container can never route anything, and it
+          // would do that without a word.
+          errors.push(`bookmarks.folders[${i}]: missing "to", the name of the container`);
         }
       }
     }

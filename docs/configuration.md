@@ -100,6 +100,17 @@ count. If it did not, it says why.
   covers subdomains; a regex is matched against the whole URL.
 - **`to`** — a container name, or `"ask"` to be offered a choice.
 
+### A bookmark folder
+
+```json
+{ "path": "Toolbar/Work", "to": "Work" }
+```
+
+- **`path`** — the folder, by the titles on the way to it, joined with `/`.
+  Never an id: bookmark ids differ from one profile to the next.
+- **`to`** — a container name, as in a rule. `container` is read as another
+  spelling of the same key. A folder with neither is refused.
+
 ### What the compiler will not let you do
 
 These are refused with a message rather than accepted quietly, because each one

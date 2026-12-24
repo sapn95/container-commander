@@ -158,6 +158,22 @@ describe('config validation, at its edges', () => {
     expect(r.ok).toBe(false);
   });
 
+  it('refuses a bookmark folder that names no container', () => {
+    // It would load, be listed, and never route anything.
+    const r = validateConfig({ ...base, bookmarks: { folders: [{ path: 'toolbar/Work' }] } });
+    expect(r.ok).toBe(false);
+    expect(r.errors.join('\n')).toMatch(/folders\[0\]: missing "to"/);
+  });
+
+  it('accepts a bookmark folder under either spelling of its container', () => {
+    for (const folder of [
+      { path: 'toolbar/Work', to: 'work' },
+      { path: 'toolbar/Work', container: 'work' },
+    ]) {
+      expect(validateConfig({ ...base, bookmarks: { folders: [folder] } }).ok).toBe(true);
+    }
+  });
+
   it('refuses bookmarks.folders that is not an array', () => {
     expect(validateConfig({ ...base, bookmarks: { folders: 'toolbar' } }).ok).toBe(false);
   });
