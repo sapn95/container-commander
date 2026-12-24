@@ -279,10 +279,15 @@ function arm() {
   // a permission arriving, the browser starting — replaces a policy that is
   // already here, so nothing has to be held up for it.
   if (!known) {
-    learning = Promise.all([reading, pauseRestored]).then(() => {
+    // Nothing to redraw when it is done. The badge reads the pause switch only
+    // next to a clash, and no census has been taken in this run yet: the first
+    // one waits for this too, and draws the badge when it lands.
+    //
+    // allSettled, so that this can only ever end in "known". Every request of
+    // the run waits here, and a read that failed in some way nobody foresaw
+    // must leave the add-on deciding with what it has, not waiting for ever.
+    learning = Promise.allSettled([reading, pauseRestored]).then(() => {
       known = true;
-      // The pause switch may have come back after refresh() drew the badge.
-      badge();
     });
   }
 }
