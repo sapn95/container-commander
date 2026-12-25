@@ -728,7 +728,7 @@ function title() {
 }
 
 // Read by the popup, which is the honest answer to managed storage not being
-// live: it shows the loaded revision and its age rather than pretending.
+// live: it shows the loaded revision rather than pretending.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== 'cc:status') return undefined;
   // Opening the popup can be what starts this page, and it must not be shown

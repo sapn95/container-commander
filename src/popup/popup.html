@@ -11,8 +11,8 @@
       <h1>container commander</h1>
 
       <!-- Built early rather than last. Managed storage is read once per
-           extension start, so the honest answer to "is my edit live" is a
-           revision and an age on screen — not a claim of liveness. -->
+           extension start, so the honest answer to "is my edit live" is the
+           loaded revision on screen — not a claim of liveness. -->
       <!-- Above everything, because it outranks everything: without this grant
            webRequest.onBeforeRequest cannot be registered, so no navigation is
            ever seen and no rule can ever fire. A policy loaded on top of that
