@@ -32,6 +32,52 @@ const LOG_MAX = 50;
 let loaded = { config: null, inert: true, errors: [] };
 let paused = false;
 
+// --- What a fresh run of this page does not know yet -----------------------
+//
+// The browser unloads this page when it is idle and starts the script again for
+// the next event it listens for. Both variables above are back at their initial
+// values then, and the event that woke the page is usually the very request it
+// now has to decide — or a peer asking what this add-on is doing.
+//
+// Answering from the initial values is wrong in a way nobody can see. With no
+// policy read yet the link is left alone and opens in no container, while the
+// same link a second later is routed; a peer is told "not routing, no hosts"
+// and takes the link as well. And a pause kept only in a variable ended the
+// first time the page was unloaded, under a button that says "until Firefox
+// restarts".
+//
+// So the policy is read and the pause switch is read back before anything is
+// decided or answered. Only the first time in each run: after that the values
+// are here, and waiting again would put a promise in front of every request.
+const PAUSE_KEY = 'paused';
+const sessionArea = () => globalThis.chrome?.storage?.session ?? null;
+
+let known = false;
+let learning = Promise.resolve();
+
+/**
+ * The pause switch, from where it outlives this run of the page.
+ *
+ * storage.session and not a longer-lived area: cleared when the browser closes,
+ * which is exactly how long a pause is meant to last, and never written to disk.
+ * Read once per run. A failed read leaves it off, which is what a browser
+ * without storage.session has always had.
+ */
+const pauseRestored = (async () => {
+  try {
+    const stored = await sessionArea()?.get(PAUSE_KEY);
+    if (stored?.[PAUSE_KEY] === true) paused = true;
+  } catch {
+    // Nowhere to read it from. The pause then lasts as long as this run does.
+  }
+})();
+
+/** Run `work` once this run knows its policy and its pause switch. */
+function onceKnown(work) {
+  if (known) return work();
+  return learning.then(work);
+}
+
 // --- Arming, synchronously, before any await -------------------------------
 //
 // The MV3 background is an event page: only listeners registered during the
@@ -228,7 +274,22 @@ function arm() {
   armRequests();
   armFocus();
   armMenu();
-  refresh();
+  const reading = refresh();
+  // The first read of this run is the one everything waits for. A later one —
+  // a permission arriving, the browser starting — replaces a policy that is
+  // already here, so nothing has to be held up for it.
+  if (!known) {
+    // Nothing to redraw when it is done. The badge reads the pause switch only
+    // next to a clash, and no census has been taken in this run yet: the first
+    // one waits for this too, and draws the badge when it lands.
+    //
+    // allSettled, so that this can only ever end in "known". Every request of
+    // the run waits here, and a read that failed in some way nobody foresaw
+    // must leave the add-on deciding with what it has, not waiting for ever.
+    learning = Promise.allSettled([reading, pauseRestored]).then(() => {
+      known = true;
+    });
+  }
 }
 
 // Before anything else, and before any await.
@@ -285,13 +346,18 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     // A peer needs that to warn its own user, and it has no other way to get
     // it: webRequest listeners are not enumerable across extensions.
     case 'cc:ping':
-      sendResponse({
-        id: chrome.runtime.id,
-        name: 'container commander',
-        version: chrome.runtime.getManifest?.()?.version,
-        revision: loaded.config?.revision ?? null,
-        ...routingState({ watching, inert: loaded.inert, paused, config: loaded.config }),
-      });
+      // Not before the policy and the pause switch of this run are in. A peer
+      // acts on this answer: "not routing", said only because the page had just
+      // been started, makes linkward take a link this add-on is about to reopen.
+      onceKnown(() =>
+        sendResponse({
+          id: chrome.runtime.id,
+          name: 'container commander',
+          version: chrome.runtime.getManifest?.()?.version,
+          revision: loaded.config?.revision ?? null,
+          ...routingState({ watching, inert: loaded.inert, paused, config: loaded.config }),
+        }),
+      );
       return true;
     default:
       return undefined;
@@ -302,6 +368,11 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
 
 async function situationFor(details) {
   if (details.frameId !== undefined && details.frameId !== 0) return null;
+  // The request that started this page is held until the page knows what it is
+  // deciding with. Firefox suspends a request while a blocking listener's
+  // promise is out, so this costs the first request of a run a storage read,
+  // and nothing after that.
+  if (!known) await learning;
   if (paused) return null;
 
   const tabId = details.tabId;
@@ -570,6 +641,9 @@ let censusRun = 0;
 let answeredPeers = [];
 
 async function takeCensus() {
+  // A settings page can be the event this page was started for, and a census
+  // taken before the policy is in reports "nothing here is routing".
+  if (!known) await learning;
   const run = ++censusRun;
   // The id goes in because clashes() needs it: a peer says which extensions it
   // is giving way to, and without knowing its own id this one cannot tell being
@@ -654,16 +728,19 @@ function title() {
 }
 
 // Read by the popup, which is the honest answer to managed storage not being
-// live: it shows the loaded revision and its age rather than pretending.
+// live: it shows the loaded revision rather than pretending.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== 'cc:status') return undefined;
-  sendResponse({ ...loaded, paused, log: log.slice(0, 20) });
+  // Opening the popup can be what starts this page, and it must not be shown
+  // "no policy" and "not paused" for the moment before either has been read.
+  onceKnown(() => sendResponse({ ...loaded, paused, log: log.slice(0, 20) }));
   return true;
 });
 
 // Asked by both pages when they open, because that is when somebody is looking.
-// Separate from cc:status, which answers synchronously off local state; this one
-// waits on two other extensions and must not hold the rest of the page up.
+// Separate from cc:status, which answers off local state as soon as this run of
+// the page has read its policy; this one waits on two other extensions and must
+// not hold the rest of the page up.
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== 'cc:peers') return undefined;
   takeCensus().then(
@@ -720,14 +797,36 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type !== 'cc:pause') return undefined;
-  // Session-scoped by design: an emergency stop that outlived the browser
-  // would be a second, writable source of truth — the disease this extension
-  // exists to cure.
-  paused = msg.paused === true;
-  // Redrawn, not re-asked. Pausing changes nothing about what the other
-  // extensions are doing, only whether their doing it can produce a second tab
-  // here, so the cached census stays and the icon catches up with it.
-  badge();
-  sendResponse({ paused });
+  // After the stored switch has been read back, never before: a Resume can be
+  // the event this page was started for, and the read that is still out would
+  // land after it and put the pause straight back.
+  onceKnown(() => {
+    // Session-scoped by design: an emergency stop that outlived the browser
+    // would be a second, writable source of truth — the disease this extension
+    // exists to cure.
+    paused = msg.paused === true;
+    // Redrawn, not re-asked. Pausing changes nothing about what the other
+    // extensions are doing, only whether their doing it can produce a second tab
+    // here, so the cached census stays and the icon catches up with it.
+    badge();
+    // Answered once the switch has been written where it outlives this run of
+    // the page, or once that has been tried. The answer is the switch as it
+    // stands at that moment, which is what the popup has to show: a Pause and a
+    // Resume sent in one breath are both answered with the later of the two.
+    keepPause(paused).then(() => sendResponse({ paused }));
+  });
   return true;
 });
+
+/**
+ * Write the pause switch to storage.session. Never rejects: a write that fails
+ * leaves a pause that lasts as long as this run of the page does, which is all
+ * it ever was before.
+ */
+async function keepPause(value) {
+  try {
+    await sessionArea()?.set({ [PAUSE_KEY]: value });
+  } catch {
+    // Nowhere to keep it.
+  }
+}
