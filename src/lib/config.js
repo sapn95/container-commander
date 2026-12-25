@@ -179,8 +179,8 @@ const MANAGED_KEY = 'policy';
  *     fresh install, not a failure, so it becomes inert mode — and the caller
  *     still arms the claim receiver, so a peer is never broken by our config.
  *   - managed storage is read once per extension start. There is no onChanged
- *     and no watcher, which is why the popup shows the revision and its age
- *     instead of pretending to be live.
+ *     and no watcher, which is why the popup shows the loaded revision instead
+ *     of pretending to be live.
  */
 export async function loadConfig(api = globalThis.chrome) {
   let raw;
